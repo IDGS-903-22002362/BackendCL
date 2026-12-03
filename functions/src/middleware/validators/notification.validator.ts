@@ -133,6 +133,9 @@ export const manualNotificationTestSchema = z
   })
   .strict();
 
+/** versionCode / CFBundleVersion caben en un entero de 32 bits. */
+const MAX_APP_BUILD_NUMBER = 2147483647;
+
 export const broadcastNotificationSchema = z
   .object({
     title: z.string().trim().min(1).max(80),
@@ -141,8 +144,39 @@ export const broadcastNotificationSchema = z
     screen: z.string().trim().min(1).max(80).optional(),
     priority: z.enum(["normal", "high"]).optional(),
     userIds: z.array(z.string().trim().min(1).max(120)).max(5000).optional(),
+    platforms: z
+      .array(z.enum(["ios", "android", "web"]))
+      .min(1, "platforms no puede ir vacío; omítelo para incluir todas")
+      .max(3)
+      .optional()
+      .describe("Solo dispositivos de estas plataformas. Omitido: todas."),
+    maxBuildNumber: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_APP_BUILD_NUMBER)
+      .optional()
+      .describe(
+        "Solo dispositivos de la app (ios/android) con buildNumber menor o " +
+          "igual a este. Un buildNumber ausente o no numérico cuenta como " +
+          "build vieja. Excluye web. Omitido: no filtra por build.",
+      ),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    if (
+      value.maxBuildNumber !== undefined &&
+      value.platforms !== undefined &&
+      value.platforms.every((platform) => platform === "web")
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["platforms"],
+        message:
+          "maxBuildNumber solo aplica a la app: incluye ios o android en platforms",
+      });
+    }
+  });
 
 export const enqueueNotificationEventSchema = z
   .object({

@@ -252,13 +252,24 @@ export const sendTestNotification = async (req: Request, res: Response) => {
 
 export const sendBroadcastNotification = async (req: Request, res: Response) => {
   try {
-    const { title, body, deeplink, screen, priority, userIds } = req.body as {
+    const {
+      title,
+      body,
+      deeplink,
+      screen,
+      priority,
+      userIds,
+      platforms,
+      maxBuildNumber,
+    } = req.body as {
       title: string;
       body: string;
       deeplink?: string;
       screen?: string;
       priority?: "normal" | "high";
       userIds?: string[];
+      platforms?: Array<"ios" | "android" | "web">;
+      maxBuildNumber?: number;
     };
 
     const result = await notificationBroadcastService.createBroadcast({
@@ -268,15 +279,23 @@ export const sendBroadcastNotification = async (req: Request, res: Response) => 
       screen,
       priority,
       userIds,
+      platforms,
+      maxBuildNumber,
       createdBy: req.user?.uid,
     });
 
+    const hasAudienceFilter =
+      platforms !== undefined || maxBuildNumber !== undefined;
+    let message = "Broadcast de notificación encolado";
+    if (result.totalChunks === 0) {
+      message = hasAudienceFilter
+        ? "Broadcast sin destinatarios: ningún dispositivo activo cumple el filtro"
+        : "Broadcast sin destinatarios con dispositivos activos";
+    }
+
     return res.status(202).json({
       success: true,
-      message:
-        result.totalChunks === 0
-          ? "Broadcast sin destinatarios con dispositivos activos"
-          : "Broadcast de notificación encolado",
+      message,
       data: result,
     });
   } catch (error) {

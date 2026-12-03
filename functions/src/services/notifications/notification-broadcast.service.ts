@@ -1,6 +1,7 @@
 import { Timestamp } from "firebase-admin/firestore";
 import { firestoreTienda } from "../../config/firebase";
 import {
+  NotificationBroadcastAudienceFilter,
   NotificationBroadcastChunk,
   NotificationBroadcastCopy,
   NotificationBroadcastCreationResult,
@@ -26,6 +27,13 @@ export type BroadcastNotificationInput = {
   screen?: string;
   priority?: "normal" | "high";
   userIds?: string[];
+  /** Solo dispositivos de estas plataformas. */
+  platforms?: NotificationBroadcastAudienceFilter["platforms"];
+  /**
+   * Solo dispositivos de la app con build menor o igual a esta. Una build
+   * ausente o no numerica cuenta como vieja.
+   */
+  maxBuildNumber?: number;
   createdBy?: string;
 };
 
@@ -54,6 +62,23 @@ class NotificationBroadcastService {
     };
   }
 
+  /** Filtro de audiencia pedido por el admin, o `undefined` si no hay ninguno. */
+  private buildAudienceFilter(
+    input: BroadcastNotificationInput,
+  ): NotificationBroadcastAudienceFilter | undefined {
+    const platforms = [...new Set(input.platforms ?? [])];
+    const { maxBuildNumber } = input;
+
+    if (platforms.length === 0 && maxBuildNumber === undefined) {
+      return undefined;
+    }
+
+    return {
+      ...(platforms.length > 0 ? { platforms } : {}),
+      ...(maxBuildNumber !== undefined ? { maxBuildNumber } : {}),
+    };
+  }
+
   private chunkTargets(
     targets: NotificationBroadcastTarget[],
   ): NotificationBroadcastTarget[][] {
@@ -78,8 +103,11 @@ class NotificationBroadcastService {
     ];
 
     const copy = this.buildCopy(input);
-    const audience =
-      await notificationBroadcastAudienceService.resolve(requestedUserIds);
+    const audienceFilter = this.buildAudienceFilter(input);
+    const audience = await notificationBroadcastAudienceService.resolve(
+      requestedUserIds,
+      audienceFilter,
+    );
     const chunks = this.chunkTargets(audience.targets);
     const now = Timestamp.now();
 
@@ -91,6 +119,7 @@ class NotificationBroadcastService {
       status: chunks.length === 0 ? "completed" : "queued",
       copy,
       requestedUserIds,
+      ...(audienceFilter ? { audienceFilter } : {}),
       targetedUsers: audience.targetedUsers,
       totalTokens: audience.targets.length,
       totalChunks: chunks.length,
@@ -140,6 +169,7 @@ class NotificationBroadcastService {
       totalTokens: audience.targets.length,
       totalChunks: chunks.length,
       requestedUsers: requestedUserIds.length,
+      ...(audienceFilter ? { audienceFilter } : {}),
     });
 
     return {
