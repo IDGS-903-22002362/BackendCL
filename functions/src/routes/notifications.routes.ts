@@ -421,11 +421,27 @@ router.post(
  * /api/notificaciones/broadcast:
  *   post:
  *     summary: Encolar una notificación push broadcast
- *     description: >
+ *     description: |
  *       Endpoint administrativo para enviar un mensaje ad-hoc a todos los
  *       dispositivos activos, o solo a una lista de userIds.
  *       Si `userIds` está vacío u omitido, se incluyen todos los usuarios con
  *       al menos un dispositivo push habilitado.
+ *
+ *       Filtros opcionales, combinables entre sí y con `userIds`:
+ *
+ *       - `platforms`: solo dispositivos de esas plataformas.
+ *       - `maxBuildNumber`: solo la app (iOS/Android) con `buildNumber` menor
+ *         o igual a este. Un `buildNumber` ausente o no numérico cuenta como
+ *         build vieja y web queda fuera. Si otro registro del mismo token ya
+ *         reporta una build más nueva, ese token no recibe el mensaje.
+ *
+ *       Para pedir que actualicen quienes siguen en una versión vieja, usa
+ *       `maxBuildNumber` (p. ej. `11` para 1.2.3+11 o anterior) cuando la
+ *       nueva versión ya esté publicada en la tienda. Al tocar el push, la app
+ *       solo abre rutas `clubleon://` (un enlace a la tienda la abre en
+ *       inicio), así que conviene un envío por plataforma con un texto que
+ *       nombre Google Play o App Store.
+ *
  *       El envío es asíncrono: la respuesta 202 confirma que el broadcast quedó
  *       encolado en lotes de 500 tokens. Usa
  *       `GET /api/notificaciones/broadcast/{broadcastId}` para ver el avance.
@@ -438,13 +454,32 @@ router.post(
  *         application/json:
  *           schema:
  *             $ref: '#/components/schemas/BroadcastNotification'
- *           example:
- *             title: "Hola"
- *             body: "Entra para ver novedades"
- *             deeplink: "clubleon://shop/home"
- *             screen: "home"
- *             priority: "high"
- *             userIds: []
+ *           examples:
+ *             todos:
+ *               summary: Mensaje a todos los dispositivos activos
+ *               value:
+ *                 title: "Hola"
+ *                 body: "Entra para ver novedades"
+ *                 deeplink: "clubleon://shop/home"
+ *                 screen: "home"
+ *                 priority: "high"
+ *                 userIds: []
+ *             actualizarAndroid:
+ *               summary: Pedir que actualice Android con build 11 o anterior
+ *               value:
+ *                 title: "Actualiza la app del Club León"
+ *                 body: "Hay una nueva versión con mejoras. Actualízala desde Google Play."
+ *                 priority: "high"
+ *                 platforms: ["android"]
+ *                 maxBuildNumber: 11
+ *             actualizarIos:
+ *               summary: Pedir que actualice iOS con build 11 o anterior
+ *               value:
+ *                 title: "Actualiza la app del Club León"
+ *                 body: "Hay una nueva versión con mejoras. Actualízala desde la App Store."
+ *                 priority: "high"
+ *                 platforms: ["ios"]
+ *                 maxBuildNumber: 11
  *     responses:
  *       202:
  *         description: Broadcast encolado

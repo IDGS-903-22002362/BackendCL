@@ -1,11 +1,14 @@
 import { firestoreApp } from "../../config/app.firebase";
 import {
+  DevicePushToken,
+  NotificationBroadcastAudienceFilter,
   NotificationBroadcastTarget,
   NotificationPreferenceDocument,
 } from "../../models/notificacion.model";
 import logger from "../../utils/logger";
 import { notificationCollections } from "./collections";
 import deviceTokenService from "./device-token.service";
+import { isAppBuildAtMost, reportsBuildNewerThan } from "./notification.utils";
 
 export interface BroadcastAudience {
   targets: NotificationBroadcastTarget[];
@@ -47,7 +50,33 @@ class NotificationBroadcastAudienceService {
     return optedOut;
   }
 
-  async resolve(requestedUserIds: string[]): Promise<BroadcastAudience> {
+  /**
+   * Tokens que, segun alguno de sus registros, ya corren una build mas nueva
+   * que `maxBuild`. Un mismo token puede seguir registrado bajo otro deviceId
+   * con la build vieja; si cualquiera de sus registros dice que ya actualizo,
+   * no se le pide actualizar.
+   */
+  private collectUpdatedTokens(
+    devices: DevicePushToken[],
+    maxBuild: number,
+  ): Set<string> {
+    const updated = new Set<string>();
+
+    for (const device of devices) {
+      const token = device.token?.trim();
+
+      if (token && reportsBuildNewerThan(device, maxBuild)) {
+        updated.add(token);
+      }
+    }
+
+    return updated;
+  }
+
+  async resolve(
+    requestedUserIds: string[],
+    filter: NotificationBroadcastAudienceFilter = {},
+  ): Promise<BroadcastAudience> {
     const [devices, optedOutUserIds] = await Promise.all([
       deviceTokenService.listActiveDevices(
         requestedUserIds.length > 0 ? requestedUserIds : undefined,
@@ -55,17 +84,42 @@ class NotificationBroadcastAudienceService {
       this.loadOptedOutUserIds(),
     ]);
 
+    const platforms =
+      filter.platforms && filter.platforms.length > 0
+        ? new Set(filter.platforms)
+        : undefined;
+    const { maxBuildNumber } = filter;
+    const updatedTokens =
+      maxBuildNumber === undefined
+        ? new Set<string>()
+        : this.collectUpdatedTokens(devices, maxBuildNumber);
+
     const seenTokens = new Set<string>();
     const uniqueUsers = new Set<string>();
     const targets: NotificationBroadcastTarget[] = [];
     let optedOutCount = 0;
     let duplicateTokens = 0;
+    let excludedByPlatform = 0;
+    let excludedByBuild = 0;
 
     for (const device of devices) {
       const userId = device.userId?.trim();
       const token = device.token?.trim();
 
       if (!userId || !token) {
+        continue;
+      }
+
+      if (platforms && !platforms.has(device.platform)) {
+        excludedByPlatform += 1;
+        continue;
+      }
+
+      if (
+        maxBuildNumber !== undefined &&
+        (!isAppBuildAtMost(device, maxBuildNumber) || updatedTokens.has(token))
+      ) {
+        excludedByBuild += 1;
         continue;
       }
 
@@ -97,6 +151,10 @@ class NotificationBroadcastAudienceService {
       targetedUsers: uniqueUsers.size,
       optedOutDevices: optedOutCount,
       duplicateTokens,
+      ...(platforms ? { platforms: [...platforms], excludedByPlatform } : {}),
+      ...(maxBuildNumber !== undefined
+        ? { maxBuildNumber, excludedByBuild }
+        : {}),
     });
 
     return {

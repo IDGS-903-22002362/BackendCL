@@ -50,12 +50,26 @@ import notificationBroadcastService, {
   BROADCAST_CHUNK_SIZE,
 } from "../src/services/notifications/notification-broadcast.service";
 
-const device = (userId: string, deviceId: string, token: string) => ({
+const device = (
+  userId: string,
+  deviceId: string,
+  token: string,
+  extra: { platform?: "ios" | "android" | "web"; buildNumber?: string } = {},
+) => ({
   userId,
   deviceId,
   token,
   enabled: true,
+  ...extra,
 });
+
+/** Tokens que quedaron en los lotes del broadcast, en orden. */
+const queuedTokens = (): string[] =>
+  bulkWriterSet.mock.calls.flatMap((call) =>
+    (call[1] as { targets: Array<{ token: string }> }).targets.map(
+      (target) => target.token,
+    ),
+  );
 
 const optedOut = (userIds: string[]) => ({
   docs: userIds.map((userId) => ({
@@ -178,5 +192,164 @@ describe("notificationBroadcastService.createBroadcast", () => {
     });
 
     expect(listActiveDevices).toHaveBeenCalledWith(["uid_9"]);
+  });
+
+  describe("filtro de audiencia", () => {
+    const updateCopy = {
+      title: "Actualiza la app",
+      body: "Hay una nueva version con mejoras",
+    };
+
+    it("con maxBuildNumber solo incluye la app con build igual o anterior", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "android_10", { platform: "android", buildNumber: "10" }),
+        device("uid_2", "d2", "android_11", { platform: "android", buildNumber: "11" }),
+        device("uid_3", "d3", "android_12", { platform: "android", buildNumber: "12" }),
+        device("uid_4", "d4", "ios_11", { platform: "ios", buildNumber: "11" }),
+        device("uid_5", "d5", "ios_13", { platform: "ios", buildNumber: "13" }),
+        device("uid_6", "d6", "web_1", { platform: "web" }),
+      ]);
+
+      const result = await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        maxBuildNumber: 11,
+      });
+
+      expect(queuedTokens()).toEqual(["android_10", "android_11", "ios_11"]);
+      expect(result.totalTokens).toBe(3);
+      expect(result.targetedUsers).toBe(3);
+      expect(broadcastDocSet.mock.calls[0][0].audienceFilter).toEqual({
+        maxBuildNumber: 11,
+      });
+    });
+
+    it("cuenta como vieja una build ausente o no numerica", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "sin_build", { platform: "android" }),
+        device("uid_2", "d2", "build_texto", {
+          platform: "ios",
+          buildNumber: "1.2.2+11",
+        }),
+        device("uid_3", "d3", "build_nueva", { platform: "android", buildNumber: "12" }),
+      ]);
+
+      await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        maxBuildNumber: 11,
+      });
+
+      expect(queuedTokens()).toEqual(["sin_build", "build_texto"]);
+    });
+
+    it("no pide actualizar a un token que otro registro reporta con build nueva", async () => {
+      listActiveDevices.mockResolvedValue([
+        // Registro viejo que sigue activo para el mismo token bajo otro deviceId.
+        device("uid_1", "d_viejo", "token_compartido", {
+          platform: "android",
+          buildNumber: "11",
+        }),
+        device("uid_1", "d_nuevo", "token_compartido", {
+          platform: "android",
+          buildNumber: "12",
+        }),
+        device("uid_2", "d2", "token_2", { platform: "android", buildNumber: "11" }),
+      ]);
+
+      const result = await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        maxBuildNumber: 11,
+      });
+
+      expect(queuedTokens()).toEqual(["token_2"]);
+      expect(result.targetedUsers).toBe(1);
+    });
+
+    it("filtra por plataforma", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "android_1", { platform: "android", buildNumber: "12" }),
+        device("uid_2", "d2", "ios_1", { platform: "ios", buildNumber: "12" }),
+        device("uid_3", "d3", "web_1", { platform: "web" }),
+      ]);
+
+      await notificationBroadcastService.createBroadcast({
+        title: "Hola",
+        body: "Solo iOS y web",
+        platforms: ["ios", "web"],
+      });
+
+      expect(queuedTokens()).toEqual(["ios_1", "web_1"]);
+      expect(broadcastDocSet.mock.calls[0][0].audienceFilter).toEqual({
+        platforms: ["ios", "web"],
+      });
+    });
+
+    it("combina plataforma y build", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "android_10", { platform: "android", buildNumber: "10" }),
+        device("uid_2", "d2", "android_12", { platform: "android", buildNumber: "12" }),
+        device("uid_3", "d3", "ios_10", { platform: "ios", buildNumber: "10" }),
+      ]);
+
+      await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        platforms: ["android"],
+        maxBuildNumber: 11,
+      });
+
+      expect(queuedTokens()).toEqual(["android_10"]);
+      expect(broadcastDocSet.mock.calls[0][0].audienceFilter).toEqual({
+        platforms: ["android"],
+        maxBuildNumber: 11,
+      });
+    });
+
+    it("el filtro no salta el opt-out de push", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "token_1", { platform: "android", buildNumber: "10" }),
+        device("uid_2", "d2", "token_2", { platform: "android", buildNumber: "10" }),
+      ]);
+      optedOutDocs.mockResolvedValue(optedOut(["uid_2"]));
+
+      await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        maxBuildNumber: 11,
+      });
+
+      expect(queuedTokens()).toEqual(["token_1"]);
+    });
+
+    it("marca el job como completed cuando todos ya actualizaron", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "token_1", { platform: "android", buildNumber: "12" }),
+        device("uid_2", "d2", "token_2", { platform: "ios", buildNumber: "12" }),
+      ]);
+
+      const result = await notificationBroadcastService.createBroadcast({
+        ...updateCopy,
+        maxBuildNumber: 11,
+      });
+
+      expect(result.status).toBe("completed");
+      expect(result.totalTokens).toBe(0);
+      expect(bulkWriterSet).not.toHaveBeenCalled();
+    });
+
+    it("sin filtro envia a todas las plataformas y builds y no guarda audienceFilter", async () => {
+      listActiveDevices.mockResolvedValue([
+        device("uid_1", "d1", "android_12", { platform: "android", buildNumber: "12" }),
+        device("uid_2", "d2", "ios_sin_build", { platform: "ios" }),
+        device("uid_3", "d3", "web_1", { platform: "web" }),
+      ]);
+
+      await notificationBroadcastService.createBroadcast({
+        title: "Hola",
+        body: "Para todos",
+      });
+
+      expect(queuedTokens()).toEqual(["android_12", "ios_sin_build", "web_1"]);
+      expect(broadcastDocSet.mock.calls[0][0]).not.toHaveProperty(
+        "audienceFilter",
+      );
+    });
   });
 });

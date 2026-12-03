@@ -238,11 +238,24 @@ export interface NotificationBroadcastTarget {
   token: string;
 }
 
+/** Filtros opcionales de audiencia de un broadcast. */
+export interface NotificationBroadcastAudienceFilter {
+  /** Solo dispositivos de estas plataformas. */
+  platforms?: Array<DevicePushToken["platform"]>;
+  /**
+   * Solo dispositivos de la app (iOS/Android) con build menor o igual a esta,
+   * p. ej. para pedir que actualicen quienes siguen en una versión vieja.
+   * Una build ausente o no numérica cuenta como vieja.
+   */
+  maxBuildNumber?: number;
+}
+
 export interface NotificationBroadcastJob {
   id?: string;
   status: NotificationBroadcastStatus;
   copy: NotificationBroadcastCopy;
   requestedUserIds: string[];
+  audienceFilter?: NotificationBroadcastAudienceFilter;
   targetedUsers: number;
   totalTokens: number;
   totalChunks: number;

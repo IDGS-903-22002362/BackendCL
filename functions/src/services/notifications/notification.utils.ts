@@ -285,3 +285,42 @@ export const handlesStreakReminderOnDevice = (
   const build = Number(device.buildNumber);
   return Number.isInteger(build) && build >= minAndroidBuild;
 };
+
+/**
+ * Build entera que reporta el dispositivo, o `undefined` si falta o no es un
+ * entero (p. ej. "1.2.2+11").
+ */
+const parseDeviceBuildNumber = (buildNumber: unknown): number | undefined => {
+  if (typeof buildNumber !== "string") {
+    return undefined;
+  }
+
+  const normalized = buildNumber.trim();
+  return /^\d+$/.test(normalized) ? Number(normalized) : undefined;
+};
+
+/**
+ * Dispositivo de la app (iOS/Android) con una build igual o anterior a
+ * `maxBuild`. Una build ausente o no numerica cuenta como vieja: no hay forma
+ * de saber que ese dispositivo ya actualizo.
+ */
+export const isAppBuildAtMost = (
+  device: Pick<DevicePushToken, "platform" | "buildNumber">,
+  maxBuild: number,
+): boolean => {
+  if (device.platform !== "android" && device.platform !== "ios") {
+    return false;
+  }
+
+  const build = parseDeviceBuildNumber(device.buildNumber);
+  return build === undefined || build <= maxBuild;
+};
+
+/** El registro reporta una build numerica mas nueva que `maxBuild`. */
+export const reportsBuildNewerThan = (
+  device: Pick<DevicePushToken, "buildNumber">,
+  maxBuild: number,
+): boolean => {
+  const build = parseDeviceBuildNumber(device.buildNumber);
+  return build !== undefined && build > maxBuild;
+};

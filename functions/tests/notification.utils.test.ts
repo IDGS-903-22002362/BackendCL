@@ -4,7 +4,9 @@ import {
   bypassesQuietHours,
   getNotificationDayKey,
   handlesStreakReminderOnDevice,
+  isAppBuildAtMost,
   isWithinQuietHours,
+  reportsBuildNewerThan,
 } from "../src/services/notifications/notification.utils";
 
 describe("notification.utils", () => {
@@ -95,5 +97,32 @@ describe("notification.utils", () => {
         11,
       ),
     ).toBe(false);
+  });
+
+  it("detects app builds at or below a maximum, counting unknown builds as old", () => {
+    expect(isAppBuildAtMost({ platform: "android", buildNumber: "11" }, 11)).toBe(
+      true,
+    );
+    expect(isAppBuildAtMost({ platform: "ios", buildNumber: "10" }, 11)).toBe(
+      true,
+    );
+    expect(isAppBuildAtMost({ platform: "android", buildNumber: "12" }, 11)).toBe(
+      false,
+    );
+    expect(isAppBuildAtMost({ platform: "ios" }, 11)).toBe(true);
+    expect(
+      isAppBuildAtMost({ platform: "android", buildNumber: "1.2.2+11" }, 11),
+    ).toBe(true);
+    expect(isAppBuildAtMost({ platform: "web", buildNumber: "1" }, 11)).toBe(
+      false,
+    );
+  });
+
+  it("detects registrations that already report a newer build", () => {
+    expect(reportsBuildNewerThan({ buildNumber: "12" }, 11)).toBe(true);
+    expect(reportsBuildNewerThan({ buildNumber: " 12 " }, 11)).toBe(true);
+    expect(reportsBuildNewerThan({ buildNumber: "11" }, 11)).toBe(false);
+    expect(reportsBuildNewerThan({}, 11)).toBe(false);
+    expect(reportsBuildNewerThan({ buildNumber: "1.2.4+12" }, 11)).toBe(false);
   });
 });
