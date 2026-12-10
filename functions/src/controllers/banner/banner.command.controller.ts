@@ -57,10 +57,13 @@ export const uploadBackgroundImage = async (req: Request, res: Response) => {
             return res.status(404).json({ success: false, message: "Banner no encontrado" });
         }
 
-
+        // Firma: (ruta, nombreOriginal, carpeta, mimeType). Antes el mimeType caía en el
+        // lugar de la carpeta: la imagen quedaba en `image/png/<uuid>`, sin extensión y
+        // servida como application/octet-stream.
         const imageUrl = await storageService.uploadFileFromPath(
             file.path,
-            `banners/${id}/background_${Date.now()}`,
+            file.originalname,
+            `banners/${id}`,
             file.mimetype
         );
         await bannerService.updateBanner(id, { backgroundImage: imageUrl });
@@ -85,9 +88,12 @@ export const uploadVideo = async (req: Request, res: Response) => {
             return res.status(404).json({ success: false, message: "Banner no encontrado" });
         }
 
+        // Mismo orden de argumentos que la imagen: con el content-type correcto
+        // (video/mp4, video/webm…) Safari en iOS sí reproduce el video del banner.
         const videoUrl = await storageService.uploadFileFromPath(
             file.path,
-            `banners/${id}/video_${Date.now()}`,
+            file.originalname,
+            `banners/${id}`,
             file.mimetype
         );
         await bannerService.updateBanner(id, { videoUrl });
