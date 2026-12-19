@@ -167,7 +167,7 @@ router.post("/refresh", authMiddleware, refreshToken);
  *       Auth, requisito para la verificación telefónica por SMS.
  *     tags: [Authentication]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: Custom token emitido

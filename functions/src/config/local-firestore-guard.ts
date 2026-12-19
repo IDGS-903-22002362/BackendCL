@@ -45,7 +45,7 @@ export function assertLocalFirestoreTarget(
     : "Falta FIRESTORE_EMULATOR_HOST.";
   throw new Error(
     `[${target.app}] El servidor local (IS_LOCAL=true) no puede conectarse a Firestore de producción. ${reason} ` +
-      "Arranca el emulador (npm run emulator) y usa npm run dev, que define FIRESTORE_EMULATOR_HOST=127.0.0.1:8080. " +
+      "Arranca el emulador (npm run emulator) y usa npm run dev:emulator, que define FIRESTORE_EMULATOR_HOST=127.0.0.1:8080. " +
       "Para otro entorno, usa un proyecto independiente no productivo con ALLOW_LOCAL_REAL_FIRESTORE=true.",
   );
 }

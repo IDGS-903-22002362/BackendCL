@@ -5,6 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "npm run dev --prefix functions",
+    "dev:emulator": "npm run dev:emulator --prefix functions",
     "emulator": "JAVA_HOME=\"$HOME/development/jdk/21\" npx -y firebase-tools@latest emulators:start --only firestore --project app-oficial-leon --import=./emulator-data --export-on-exit=./emulator-data",
     "emulator:export": "JAVA_HOME=\"$HOME/development/jdk/21\" npx -y firebase-tools@latest emulators:export ./emulator-data --only firestore --project app-oficial-leon --force",
     "emulator:import": "JAVA_HOME=\"$HOME/development/jdk/21\" npx -y firebase-tools@latest emulators:start --only firestore --project app-oficial-leon --import=./emulator-data",

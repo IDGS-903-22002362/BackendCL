@@ -333,7 +333,7 @@ router.put(
  *     tags:
  *       - Ofertas
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id

@@ -16,14 +16,20 @@ import {
 } from "./utils/middlewares";
 import { getAllowedCorsOriginsWithStore } from "./config/cors.config";
 
+/** Orígenes de desarrollo local (Swagger UI en /api-docs, front en otro puerto, etc.). */
+const LOCAL_DEV_ORIGIN_PATTERN =
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
 const buildCorsOptions = (): CorsOptions => {
   const allowedOrigins = getAllowedCorsOriginsWithStore();
   const isCloudRuntime = Boolean(
     process.env.K_SERVICE || process.env.FUNCTION_NAME,
   );
+  const isLocalDevRuntime =
+    !isCloudRuntime && process.env.NODE_ENV !== "production";
 
   if (allowedOrigins.length === 0) {
-    if (!isCloudRuntime && process.env.NODE_ENV !== "production") {
+    if (isLocalDevRuntime) {
       return { origin: true, credentials: true };
     }
 
@@ -33,6 +39,14 @@ const buildCorsOptions = (): CorsOptions => {
   return {
     origin(origin, callback) {
       if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      // En local, Swagger UI se sirve desde http://localhost:PORT y manda ese
+      // Origin en los POST; se acepta cualquier localhost sin tocar la lista
+      // de producción. En cloud/producción la lista sigue siendo estricta.
+      if (isLocalDevRuntime && LOCAL_DEV_ORIGIN_PATTERN.test(origin)) {
         callback(null, true);
         return;
       }
@@ -137,6 +151,8 @@ if (!isProductionRuntime) {
     swaggerUi.setup(getSwaggerSpec(), {
       customCss: ".swagger-ui .topbar { display: none }",
       customSiteTitle: "Tienda Club León - API Docs",
+      // Conserva el token pegado en "Authorize" al recargar /api-docs.
+      swaggerOptions: { persistAuthorization: true },
     }),
   );
 }

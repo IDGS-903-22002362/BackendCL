@@ -129,7 +129,7 @@ const router = Router();
  *       Envía email de confirmación al usuario y notificación al equipo de soporte.
  *     tags: [Contacto]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -181,7 +181,7 @@ router.post(
  *       Retorna la lista completa de contactos ordenados por fecha descendente.
  *     tags: [Contacto]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     responses:
  *       200:
  *         description: Lista de contactos obtenida exitosamente
@@ -234,7 +234,7 @@ router.get(
  *     description: Endpoint privado para administradores.
  *     tags: [Contacto]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -283,7 +283,7 @@ router.get(
  *     description: Endpoint privado para administradores. Permite cambiar el estado (PENDIENTE, ATENDIDO, CERRADO).
  *     tags: [Contacto]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
@@ -345,7 +345,7 @@ router.patch(
  *     description: Endpoint privado para administradores. Elimina permanentemente el registro.
  *     tags: [Contacto]
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id

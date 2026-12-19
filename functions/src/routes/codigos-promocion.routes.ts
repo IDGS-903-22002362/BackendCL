@@ -256,7 +256,7 @@ router.put(
  *     tags:
  *       - Codigos Promocionales
  *     security:
- *       - bearerAuth: []
+ *       - BearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
