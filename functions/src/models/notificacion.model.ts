@@ -295,6 +295,38 @@ export interface NotificationBroadcastCreationResult {
   totalChunks: number;
 }
 
+export type NotificationScheduledBroadcastStatus =
+  | "scheduled"
+  | "dispatching"
+  | "dispatched"
+  | "expired"
+  | "failed"
+  | "cancelled";
+
+/**
+ * Broadcast que se dispara solo a una hora fija. El cron lo convierte en un
+ * `NotificationBroadcastJob` normal cuando llega `scheduledAt`.
+ */
+export interface NotificationScheduledBroadcast {
+  id?: string;
+  status: NotificationScheduledBroadcastStatus;
+  scheduledAt: Timestamp;
+  title: string;
+  body: string;
+  deeplink?: string;
+  screen?: string;
+  priority?: NotificationPriority;
+  userIds?: string[];
+  createdBy?: string;
+  broadcastId?: string;
+  targetedUsers?: number;
+  totalTokens?: number;
+  lastError?: string;
+  dispatchedAt?: Timestamp;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
 export interface NotificationProcessingResult {
   eventId: string;
   status: NotificationEventStatus;

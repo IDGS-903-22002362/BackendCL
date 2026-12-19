@@ -4,6 +4,7 @@ export const NOTIFICATION_COLLECTIONS = {
   campaigns: "notificacionCampanas",
   broadcasts: "notificacionBroadcasts",
   broadcastChunks: "notificacionBroadcastLotes",
+  scheduledBroadcasts: "notificacionBroadcastProgramados",
   systemNotifications: "notificacionesSistema",
   users: "usuariosApp",
   userDeviceTokens: "dispositivosPush",

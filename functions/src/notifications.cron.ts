@@ -1,5 +1,6 @@
 import * as functions from "firebase-functions/v1";
 import { NOTIFICATION_SCHEDULER_SECRETS } from "./config/runtime-secrets";
+import notificationBroadcastScheduleService from "./services/notifications/notification-broadcast-schedule.service";
 import notificationSchedulerService from "./services/notifications/notification-scheduler.service";
 
 const schedulerRuntime = functions.runWith({
@@ -67,3 +68,13 @@ export const enqueueBirthdayNotifications = streakSchedulerRuntime.pubsub
     await notificationSchedulerService.enqueueBirthdayNotifications();
     return null;
   });
+
+// Revisa cada minuto si hay broadcasts programados cuya hora ya llego.
+export const dispatchScheduledBroadcastNotifications =
+  streakSchedulerRuntime.pubsub
+    .schedule("every 1 minutes")
+    .timeZone("America/Mexico_City")
+    .onRun(async () => {
+      await notificationBroadcastScheduleService.dispatchDue();
+      return null;
+    });
