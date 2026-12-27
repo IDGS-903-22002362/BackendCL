@@ -175,6 +175,52 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "participantes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "enRanking",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "mejorPuntuacion",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "recordEn",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "partidas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "iniciadaEn",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "partidas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "validacion.estado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "finalizadaEn",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

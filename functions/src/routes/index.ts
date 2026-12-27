@@ -53,6 +53,7 @@ import createLoyaltyPartnerRouter from "../modules/loyalty/partner/routes/loyalt
 import { LoyaltyEnvironment } from "../modules/loyalty/models/loyalty.enums";
 import { createSimpleRateLimiter } from "../middleware/rate-limit.middleware";
 import contactoRoutes from "./contacto.routes";
+import eventosRoutes from "../modules/eventos/eventos.routes";
 
 const router = Router();
 
@@ -93,6 +94,7 @@ router.use("/favoritos", favoritosRoutes);
 router.use("/beneficios", beneficiosRoutes);
 router.use("/minijuegos", minijuegosRoutes);
 router.use("/patrocinadores", patrocinadoresRoutes);
+router.use("/eventos", eventosRoutes);
 router.use("/liga-mx", ligaMxRoutes);
 router.use("/banners", bannerRoutes);
 router.use("/pickup-locations", pickupLocationsRoutes);
